@@ -14,6 +14,7 @@ MAIN_CLASS="backtool.ui.main.BackToolMain"
 OUT_DIR="${OUT_DIR:-$HOME/build/backtool-dist}"
 STAGE_DIR="${STAGE_DIR:-$HOME/build/backtool-stage}"
 TARGET_DIR="${TARGET_DIR:-$HOME/build/backtool-target}"
+CACHE_DIR="${CACHE_DIR:-$HOME/build/backtool-cache}"
 JDK17="${JDK17:-$(/usr/libexec/java_home -v 17 2>/dev/null || true)}"
 
 if [ -z "$JDK17" ] || [ ! -x "$JDK17/bin/jpackage" ]; then
@@ -45,20 +46,32 @@ mkdir -p "$STAGE_DIR" "$OUT_DIR"
 cp "$JAR" "$STAGE_DIR/"
 cp -R target/lib "$STAGE_DIR/lib"
 
-# ---- AppleTrans dylib: download the pinned release asset ----
-# No local paths and no Swift toolchain needed: fetch the prebuilt
+# ---- AppleTrans dylib: use local cache, download only when missing ----
+# No local paths and no Swift toolchain needed: use the pinned prebuilt
 # dylib from the pl-apple-trans GitHub release (macOS-only; the jar
 # never touches it on other platforms). Bump PL_TRANS_VERSION when
 # the library publishes a new release.
 PL_TRANS_VERSION="v0.1.0"
 PL_TRANS_URL="https://github.com/dozr83/pl-apple-trans/releases/download/${PL_TRANS_VERSION}/libAppleTrans-arm64.dylib"
 if [ "$(uname)" = "Darwin" ]; then
-  mkdir -p "$STAGE_DIR/bin"
-  if curl -fsSL --connect-timeout 10 "$PL_TRANS_URL" -o "$STAGE_DIR/bin/libAppleTrans.dylib"; then
-    chmod +x "$STAGE_DIR/bin/libAppleTrans.dylib"
-    echo "[back-tool] AppleTrans dylib 已下载（${PL_TRANS_VERSION}）并打入 $STAGE_DIR/bin"
+  mkdir -p "$STAGE_DIR/bin" "$CACHE_DIR"
+  PL_TRANS_CACHE="$CACHE_DIR/libAppleTrans-${PL_TRANS_VERSION}-arm64.dylib"
+  if [ -s "$PL_TRANS_CACHE" ]; then
+    echo "[back-tool] AppleTrans dylib 使用本地缓存（${PL_TRANS_VERSION}）"
   else
-    echo "[back-tool] 警告：dylib 下载失败（${PL_TRANS_URL}），苹果翻译引擎将不可用" >&2
+    echo "[back-tool] AppleTrans dylib 本地无缓存，下载（${PL_TRANS_VERSION}）"
+    if curl -fsSL --connect-timeout 10 "$PL_TRANS_URL" -o "$PL_TRANS_CACHE.tmp"; then
+      mv "$PL_TRANS_CACHE.tmp" "$PL_TRANS_CACHE"
+      echo "[back-tool] AppleTrans dylib 已缓存到 $PL_TRANS_CACHE"
+    else
+      rm -f "$PL_TRANS_CACHE.tmp"
+      echo "[back-tool] 警告：dylib 下载失败（${PL_TRANS_URL}），苹果翻译引擎将不可用" >&2
+    fi
+  fi
+  if [ -s "$PL_TRANS_CACHE" ]; then
+    cp "$PL_TRANS_CACHE" "$STAGE_DIR/bin/libAppleTrans.dylib"
+    chmod +x "$STAGE_DIR/bin/libAppleTrans.dylib"
+    echo "[back-tool] AppleTrans dylib 已打入 $STAGE_DIR/bin"
   fi
 fi
 
