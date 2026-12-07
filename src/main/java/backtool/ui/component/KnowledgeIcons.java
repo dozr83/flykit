@@ -35,7 +35,18 @@ public final class KnowledgeIcons {
 
     private static final String FILE = "M14 4.5V14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2h5.5zm-3 0A1.5 1.5 0 0 1 9.5 3V1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V4.5z";
 
+    private static final String EDIT = "M12.146.146a.5.5 0 0 1 .708 0l3 3a.5.5 0 0 1 0 .708l-10 10a.5.5 0 0 1-.168.11l-5 2a.5.5 0 0 1-.65-.65l2-5a.5.5 0 0 1 .11-.168zM11.207 2.5 13.5 4.793 14.793 3.5 12.5 1.207zm1.586 3-10 10L2.5 15.5l-.793-.793 10-10L13.5 5.793l-.707-.707z";
+
     private KnowledgeIcons() {
+    }
+
+    /** Small bare icon (no tile), for inline glyph buttons. */
+    public static Node glyph(String type) {
+        Group icon = new Group();
+        if ("edit".equals(type)) {
+            icon.getChildren().add(path(EDIT, false, type));
+        }
+        return icon;
     }
 
     public static Node tile(String type) {

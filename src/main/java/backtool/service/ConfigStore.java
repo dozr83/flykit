@@ -51,6 +51,26 @@ public class ConfigStore {
     }
 
     // -------------------- 对外统一接口 --------------------
+
+    /** Read one config key (null when absent). */
+    public static String getProperty(String key) {
+        return PROPERTIES.getProperty(key);
+    }
+
+    /**
+     * Persist one config key back into config.properties.
+     * Used for settings like the knowledge-card data dir.
+     */
+    public static void setProperty(String key, String value) {
+        PROPERTIES.setProperty(key, value);
+        try {
+            Files.createDirectories(CONFIG_DIR_PATH);
+            try (var writer = Files.newBufferedWriter(CONFIG_FILE_PATH, StandardCharsets.UTF_8)) {
+                PROPERTIES.store(writer, null);
+            }
+        } catch (IOException ignored) {
+        }
+    }
     public static boolean isBetaOpen() {
         return Boolean.parseBoolean(PROPERTIES.getProperty("betaOpen", "false"));
     }

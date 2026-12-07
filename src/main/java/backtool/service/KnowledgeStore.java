@@ -10,6 +10,7 @@ import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.logging.Level;
@@ -19,21 +20,30 @@ public class KnowledgeStore {
 
     private static final Logger logger =
             Logger.getLogger(KnowledgeStore.class.getName());
-    private static final Path FILE =
-            ConfigStore.CONFIG_DIR_PATH.resolve("knowledge.json");
-    private static final ObjectMapper MAPPER = new ObjectMapper()
-            .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
     private static final TypeReference<List<KnowledgeGroup>> LIST_TYPE =
             new TypeReference<>() {};
+    private static final ObjectMapper MAPPER = new ObjectMapper()
+            .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
+
+    // data file: the configured knowledge dir when set, else the
+    // standard app config dir; resolved per instance so a dir
+    // change takes effect by re-creating this store
+    private final Path file;
 
     private final List<KnowledgeGroup> groups = new ArrayList<>();
 
     public KnowledgeStore() {
-        boolean exists = Files.exists(FILE);
+        file = resolveFile();
+        boolean exists = Files.exists(file);
         load();
         if (!exists && groups.isEmpty()) {
             groups.add(new KnowledgeGroup("常用"));
         }
+    }
+
+    /** The directory holding knowledge.json (also the UI "open dir" target). */
+    public Path getDataDir() {
+        return file.getParent();
     }
 
     public List<KnowledgeGroup> getGroups() {
@@ -45,11 +55,19 @@ public class KnowledgeStore {
         save();
     }
 
+    private static Path resolveFile() {
+        String configured = ConfigStore.getProperty("knowledge.dataDir");
+        Path dir = configured == null || configured.isBlank()
+                ? ConfigStore.CONFIG_DIR_PATH
+                : Paths.get(configured.trim());
+        return dir.resolve("knowledge.json");
+    }
+
     public void save() {
         try {
-            Files.createDirectories(FILE.getParent());
+            Files.createDirectories(file.getParent());
             try (Writer writer = Files.newBufferedWriter(
-                    FILE, StandardCharsets.UTF_8)) {
+                    file, StandardCharsets.UTF_8)) {
                 MAPPER.writerWithDefaultPrettyPrinter()
                         .writeValue(writer, groups);
             }
@@ -59,11 +77,11 @@ public class KnowledgeStore {
     }
 
     private void load() {
-        if (!Files.exists(FILE)) {
+        if (!Files.exists(file)) {
             return;
         }
         try (Reader reader = Files.newBufferedReader(
-                FILE, StandardCharsets.UTF_8)) {
+                file, StandardCharsets.UTF_8)) {
             List<KnowledgeGroup> loaded = MAPPER.readValue(reader, LIST_TYPE);
             if (loaded == null) {
                 return;

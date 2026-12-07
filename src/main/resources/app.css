@@ -88,6 +88,20 @@
 .knowledge-icon-draw   { -fx-fill: #e67e22; }
 .knowledge-icon-image  { -fx-fill: #8e44ad; }
 .knowledge-icon-zip    { -fx-fill: #795548; }
+.knowledge-icon-edit   { -fx-fill: #9aa0a6; }
+
+.knowledge-icon-button {
+    -fx-background-color: transparent;
+    -fx-padding: 4 6 4 6;
+    -fx-cursor: hand;
+    -fx-background-radius: 6;
+}
+.knowledge-icon-button:hover {
+    -fx-background-color: rgba(0, 0, 0, 0.08);
+}
+.knowledge-icon-button:hover .knowledge-icon-edit {
+    -fx-fill: #4a90d9;
+}
 .knowledge-icon-file   { -fx-fill: #7f8c8d; }
 
 .knowledge-meta {

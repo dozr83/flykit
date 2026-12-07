@@ -33,6 +33,8 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import javafx.stage.DirectoryChooser;
+import javafx.stage.FileChooser;
 
 import java.awt.Desktop;
 import java.io.File;
@@ -42,7 +44,7 @@ import java.nio.file.Path;
 
 public class KnowledgePane extends VBox {
 
-    private final KnowledgeStore store = new KnowledgeStore();
+    private KnowledgeStore store = new KnowledgeStore();
     private final VBox groupsBox = new VBox(24);
 
     public KnowledgePane() {
@@ -52,7 +54,7 @@ public class KnowledgePane extends VBox {
         Label title = new Label("知识卡片");
         title.getStyleClass().add("knowledge-title");
         Label hint = new Label(
-                "单击卡片或点“打开”按钮即可打开；右键编辑或删除。");
+                "单击卡片即可打开；点编辑图标或右键可编辑，右键删除。");
         hint.getStyleClass().add("knowledge-hint");
         VBox titleBox = new VBox(4, title, hint);
 
@@ -64,8 +66,10 @@ public class KnowledgePane extends VBox {
                 e -> addItem());
         FxKit.FButton dataDir = new FxKit.FButton("打开数据目录",
                 e -> openDataDir());
+        FxKit.FButton setDataDir = new FxKit.FButton("设置数据目录",
+                e -> chooseDataDir());
         HBox header = new HBox(8, titleBox, spacer, addGroup, addItem,
-                dataDir);
+                dataDir, setDataDir);
         header.setAlignment(Pos.CENTER_LEFT);
 
         ScrollPane scroll = new ScrollPane(groupsBox);
@@ -128,8 +132,7 @@ public class KnowledgePane extends VBox {
     }
 
     private VBox itemCard(KnowledgeGroup group, KnowledgeItem item) {
-        Label name = new Label(
-                item.name.isBlank() ? "(未命名)" : item.name);
+        Label name = new Label(displayName(item.path));
         name.getStyleClass().add("knowledge-item-name");
         name.setWrapText(true);
         name.setMaxWidth(200);
@@ -139,16 +142,22 @@ public class KnowledgePane extends VBox {
 
         VBox textBox = new VBox(2, name, meta);
         HBox.setHgrow(textBox, Priority.ALWAYS);
-        HBox top = new HBox(10, typeIcon(item.path), textBox);
+
+        // whole card opens on click; edit is a small glyph button,
+        // no explicit "open" button
+        Button editButton = new Button();
+        editButton.setGraphic(KnowledgeIcons.glyph("edit"));
+        editButton.getStyleClass().add("knowledge-icon-button");
+        editButton.setTooltip(new Tooltip("编辑"));
+        editButton.setOnAction(e -> editItem(group, item));
+
+        Region cardSpacer = new Region();
+        HBox.setHgrow(cardSpacer, Priority.ALWAYS);
+        HBox top = new HBox(10, typeIcon(item.path), textBox,
+                cardSpacer, editButton);
         top.setAlignment(Pos.CENTER_LEFT);
 
-        FxKit.FButton openButton = new FxKit.FButton("打开",
-                e -> open(item.path));
-        openButton.setMinWidth(70);
-        HBox actions = new HBox(openButton);
-        actions.setAlignment(Pos.CENTER_RIGHT);
-
-        VBox card = new VBox(8, top, actions);
+        VBox card = new VBox(8, top);
         card.getStyleClass().add("knowledge-card");
         card.setPrefWidth(280);
         Tooltip.install(card, new Tooltip(item.path));
@@ -293,7 +302,7 @@ public class KnowledgePane extends VBox {
 
     private void deleteItem(KnowledgeGroup group, KnowledgeItem item) {
         Alert alert = new Alert(Alert.AlertType.CONFIRMATION,
-                "删除条目“" + item.name + "”？",
+                "删除条目“" + displayName(item.path) + "”？",
                 ButtonType.OK, ButtonType.CANCEL);
         alert.setHeaderText(null);
         if (alert.showAndWait().orElse(ButtonType.CANCEL) == ButtonType.OK) {
@@ -303,6 +312,10 @@ public class KnowledgePane extends VBox {
         }
     }
 
+    /**
+     * Add/edit dialog: only path and group. The display name is
+     * derived from the path at render time and never stored.
+     */
     private void showItemDialog(KnowledgeGroup sourceGroup,
                                 KnowledgeItem item) {
         Dialog<ButtonType> dialog = new Dialog<>();
@@ -312,11 +325,33 @@ public class KnowledgePane extends VBox {
         dialog.getDialogPane().getButtonTypes()
                 .addAll(save, ButtonType.CANCEL);
 
-        TextField nameField = new TextField(
-                item == null ? "" : item.name);
         TextField pathField = new TextField(
                 item == null ? "" : item.path);
         pathField.setPrefWidth(420);
+
+        // path is editable by hand or via the two browse buttons
+        FxKit.FButton pickFile = new FxKit.FButton("选文件…", e -> {
+            FileChooser chooser = new FileChooser();
+            chooser.setTitle("选择文件");
+            File picked = chooser.showOpenDialog(
+                    pathField.getScene() == null
+                            ? null : pathField.getScene().getWindow());
+            if (picked != null) {
+                pathField.setText(picked.getAbsolutePath());
+            }
+        });
+        FxKit.FButton pickDir = new FxKit.FButton("选文件夹…", e -> {
+            DirectoryChooser chooser = new DirectoryChooser();
+            chooser.setTitle("选择文件夹");
+            File picked = chooser.showDialog(
+                    pathField.getScene() == null
+                            ? null : pathField.getScene().getWindow());
+            if (picked != null) {
+                pathField.setText(picked.getAbsolutePath());
+            }
+        });
+        HBox pathBox = new HBox(8, pathField, pickFile, pickDir);
+        HBox.setHgrow(pathField, Priority.ALWAYS);
 
         ComboBox<String> groupBox = new ComboBox<>();
         for (KnowledgeGroup group : store.getGroups()) {
@@ -330,13 +365,12 @@ public class KnowledgePane extends VBox {
         grid.setHgap(8);
         grid.setVgap(10);
         grid.setPadding(new Insets(12));
-        grid.add(new Label("名称："), 0, 0);
-        grid.add(nameField, 1, 0);
         grid.add(new Label("路径："), 0, 1);
-        grid.add(pathField, 1, 1);
+        grid.add(pathBox, 1, 1);
         grid.add(new Label("分组："), 0, 2);
         grid.add(groupBox, 1, 2);
-        Label hint = new Label("路径可以手动输入，不存在也允许保存。");
+        Label hint = new Label(
+                "路径可以手动输入，不存在也允许保存；名称取自路径末端。");
         hint.getStyleClass().add("knowledge-hint");
         grid.add(hint, 1, 3);
         dialog.getDialogPane().setContent(grid);
@@ -344,9 +378,8 @@ public class KnowledgePane extends VBox {
         Button saveButton =
                 (Button) dialog.getDialogPane().lookupButton(save);
         saveButton.addEventFilter(ActionEvent.ACTION, event -> {
-            if (nameField.getText().trim().isEmpty()
-                    || pathField.getText().trim().isEmpty()) {
-                FxKit.alert("名称和路径不能为空");
+            if (pathField.getText().trim().isEmpty()) {
+                FxKit.alert("路径不能为空");
                 event.consume();
             }
         });
@@ -355,16 +388,14 @@ public class KnowledgePane extends VBox {
             if (result != save) {
                 return;
             }
-            String name = nameField.getText().trim();
             String path = normalizePath(pathField.getText());
             KnowledgeGroup target = findGroup(groupBox.getValue());
             if (target == null) {
                 return;
             }
             if (item == null) {
-                target.items.add(new KnowledgeItem(name, path));
+                target.items.add(new KnowledgeItem(path));
             } else {
-                item.name = name;
                 item.path = path;
                 if (target != sourceGroup) {
                     sourceGroup.items.remove(item);
@@ -374,6 +405,21 @@ public class KnowledgePane extends VBox {
             store.save();
             refresh();
         });
+    }
+
+    /**
+     * Display name derived from the path: the last segment,
+     * with extension. Works whether or not the path exists.
+     */
+    private static String displayName(String path) {
+        try {
+            Path name = Path.of(expandHome(path.trim())).getFileName();
+            if (name != null) {
+                return name.toString();
+            }
+        } catch (Exception ignored) {
+        }
+        return path;
     }
 
     private KnowledgeGroup findGroup(String name) {
@@ -387,12 +433,31 @@ public class KnowledgePane extends VBox {
 
     private void openDataDir() {
         try {
-            Files.createDirectories(ConfigStore.CONFIG_DIR_PATH);
+            Files.createDirectories(store.getDataDir());
         } catch (IOException e) {
             FxKit.alert("无法创建数据目录: " + e.getMessage());
             return;
         }
-        open(ConfigStore.CONFIG_DIR_PATH.toString());
+        open(store.getDataDir().toString());
+    }
+
+    /**
+     * Pick a new folder for knowledge.json, persist the choice in
+     * config.properties, then reload the store from that folder.
+     */
+    private void chooseDataDir() {
+        DirectoryChooser chooser = new DirectoryChooser();
+        chooser.setTitle("选择知识卡片数据目录");
+        File picked = chooser.showDialog(getScene() == null
+                ? null : getScene().getWindow());
+        if (picked == null) {
+            return;
+        }
+        ConfigStore.setProperty("knowledge.dataDir",
+                picked.getAbsolutePath());
+        store = new KnowledgeStore();
+        refresh();
+        FxKit.alert("数据目录已切换：" + store.getDataDir());
     }
 
     private void open(String path) {
