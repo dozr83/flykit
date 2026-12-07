@@ -139,13 +139,29 @@ public class AutoTranslatorPane extends BorderPane {
     }
 
     /**
+     * Whether the copied text is word-level content worth reading aloud.
+     * Pure whitelist: letters, digits, space, hyphen, apostrophe and
+     * common English punctuation. Anything else (CJK, symbols, URLs,
+     * line breaks) fails the check, so long pastes are never spoken.
+     */
+    private static boolean shouldSpeak(String text) {
+        if (text.length() > 100) {
+            return false;
+        }
+        if (!text.matches("[A-Za-z0-9' ,.!?;:-]+")) {
+            return false;
+        }
+        return text.trim().split("\\s+").length <= 12;
+    }
+
+    /**
      * 核心翻译逻辑：每个引擎独立一个线程，谁先回来谁先填，
      * 另一个回来再刷新一次，互不等待
      */
     private void translate(String text) {
         // 1. 系统原生朗读
         // Only macOS has the say command.
-        if (ttsEnabled) {
+        if (ttsEnabled && shouldSpeak(text)) {
             try {
                 Runtime.getRuntime().exec(new String[]{"say", text});
             } catch (Exception ignored) {}
