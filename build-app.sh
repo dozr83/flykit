@@ -117,11 +117,10 @@ fi
 # jpackage 可能写成字符串 true，macOS 只认布尔值，否则 Retina 下会发虚
 /usr/bin/plutil -replace NSHighResolutionCapable -bool true "$APP/Contents/Info.plist"
 
-# 部署到 /Applications：先 kill 老进程，再替换
+# 部署到 /Applications：先 kill 老进程，再直接覆盖
 DEPLOY_TARGET="/Applications/$APP_NAME.app"
 pkill -f "$APP_NAME.app/Contents/MacOS" 2>/dev/null && sleep 1 || true
-rm -rf "$DEPLOY_TARGET"
-cp -R "$APP" "$DEPLOY_TARGET"
+/usr/bin/ditto "$APP" "$DEPLOY_TARGET"
 echo "[back-tool] 已部署：${DEPLOY_TARGET}（$(du -sh "$DEPLOY_TARGET" | awk '{print $1}')）"
 
 echo "[back-tool] 产物：${APP}（$(du -sh "$APP" | awk '{print $1}')）"
