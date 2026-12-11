@@ -49,6 +49,18 @@ public final class TimerPane extends VBox {
             e -> startCustom());
     private final FxKit.FButton cancelButton = new FxKit.FButton("取消",
             e -> CountdownService.getInstance().cancel());
+    private final FxKit.FButton startWorkButton = new FxKit.FButton("开始工作",
+            e -> {
+                stopAlarm();
+                start(CountdownService.Preset.WORK_60, 60, 0,
+                        "工作中", "60分钟工作结束，休息一下");
+            });
+    private final FxKit.FButton startBreakButton = new FxKit.FButton("开始休息",
+            e -> {
+                stopAlarm();
+                start(CountdownService.Preset.BREAK_20, 20, 0,
+                        "20分钟休息中…", "休息结束，开始工作");
+            });
 
     private Stage alarmStage;
     private Label alarmMessageLabel;
@@ -175,6 +187,7 @@ public final class TimerPane extends VBox {
             return;
         }
         alarmMessageLabel.setText(CountdownService.getInstance().getMessage());
+        updateAlarmActions();
         alarmStage.show();
         alarmStage.toFront();
         alarmStage.requestFocus();
@@ -195,8 +208,11 @@ public final class TimerPane extends VBox {
         alarmMessageLabel.setMaxWidth(320);
         FxKit.FButton stopButton = new FxKit.FButton("停止",
                 e -> stopAlarm());
+        HBox buttonRow = new HBox(12, startWorkButton,
+                startBreakButton, stopButton);
+        buttonRow.setAlignment(Pos.CENTER);
 
-        VBox root = new VBox(16, headline, alarmMessageLabel, stopButton);
+        VBox root = new VBox(16, headline, alarmMessageLabel, buttonRow);
         root.setPadding(new Insets(28, 36, 28, 36));
         root.setAlignment(Pos.CENTER);
         root.setMinWidth(360);
@@ -208,6 +224,17 @@ public final class TimerPane extends VBox {
         }
         alarmStage.setScene(scene);
         alarmStage.setOnCloseRequest(e -> stopAlarm());
+    }
+
+    private void updateAlarmActions() {
+        CountdownService.Preset preset =
+                CountdownService.getInstance().getPreset();
+        boolean afterBreak = preset == CountdownService.Preset.BREAK_20;
+        boolean afterWork = preset == CountdownService.Preset.WORK_60;
+        startWorkButton.setVisible(afterBreak);
+        startWorkButton.setManaged(afterBreak);
+        startBreakButton.setVisible(afterWork);
+        startBreakButton.setManaged(afterWork);
     }
 
     private void startAlarmSound() {
