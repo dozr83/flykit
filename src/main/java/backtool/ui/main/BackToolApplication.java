@@ -54,7 +54,8 @@ public class BackToolApplication extends Application {
         VBox leftBar = buildToolBar(topMenuBar);
         rootPane.setTop(topMenuBar);
         rootPane.setLeft(leftBar);
-        this.setCenterWithScrollPane(new FnotePane());
+        FnotePane fnotePane = new FnotePane();
+        this.setCenterWithScrollPane(fnotePane);
         rootPane.setPadding(new Insets(0, 0, 0, 5));
         Scene scene = new Scene(rootPane, FxKit.width, FxKit.height);
         var stylesheet = BackToolApplication.class.getResource("/app.css");
@@ -65,6 +66,7 @@ public class BackToolApplication extends Application {
         primaryStage.setTitle("文件备份小助手" + AppConfig.version);
         primaryStage.setScene(scene);
         primaryStage.show();
+        fnotePane.autoStartOnLaunch();
     }
 
 

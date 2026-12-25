@@ -7,6 +7,7 @@ import javafx.application.Platform;
 import javafx.concurrent.Task;
 import javafx.geometry.Insets;
 import javafx.scene.control.Button;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.Label;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.VBox;
@@ -29,7 +30,9 @@ public class FnotePane extends BorderPane {
 
     private static final String URL = "http://localhost:8080/article/list?buId=lastEdit";
 
-    private final FnoteLauncher launcher = new FnoteLauncher();
+    /** 整个 JVM 只有一个 Fnote 服务，所有 FnotePane 共用同一个 launcher */
+    private static final FnoteLauncher launcher = new FnoteLauncher();
+
     private final Label status = new Label("状态：未启动");
     private final Button startBtn = new Button("启动或重启，并打开文章列表");
     private final Button stopBtn = new Button("关闭 Fnote");
@@ -38,15 +41,24 @@ public class FnotePane extends BorderPane {
     private final Preferences prefs = Preferences.userNodeForPackage(FnotePane.class);
     private final TextField configRootField = new TextField(prefs.get("configRoot", ""));
     private final Button browseBtn = new Button("浏览...");
+    private final CheckBox autoStartBox = new CheckBox("打开 BackTool 时自动启动 Fnote 服务");
 
     public FnotePane() {
         setPadding(new Insets(10));
 
-        startBtn.setOnAction(e -> doStart());
+        startBtn.setOnAction(e -> doStart(true));
         stopBtn.setOnAction(e -> doStop());
         openBtn.setOnAction(e -> openBrowser());
         logBtn.setOnAction(e -> BackToolApplication.setCenterWithScrollPane(new FnoteLogPane()));
         browseBtn.setOnAction(e -> chooseConfigRoot());
+        autoStartBox.setSelected(prefs.getBoolean("autoStart", false));
+        autoStartBox.setOnAction(e -> {
+            prefs.putBoolean("autoStart", autoStartBox.isSelected());
+            try {
+                prefs.flush();
+            } catch (Exception ignored) {
+            }
+        });
 
         // 文字在上，按钮每个占一行，整体居中
         for (Button b : new Button[]{startBtn, stopBtn, openBtn, logBtn}) {
@@ -57,7 +69,7 @@ public class FnotePane extends BorderPane {
         HBox.setHgrow(configRootField, Priority.ALWAYS);
         HBox pathBox = new HBox(8, new Label("数据目录:"), configRootField, browseBtn);
         pathBox.setAlignment(Pos.CENTER_LEFT);
-        VBox box = new VBox(16, status, pathBox, startBtn, stopBtn, openBtn, logBtn);
+        VBox box = new VBox(16, status, pathBox, autoStartBox, startBtn, stopBtn, openBtn, logBtn);
         box.setAlignment(Pos.TOP_LEFT);
         box.setMinWidth(FxKit.contentLength);
         box.setPrefWidth(FxKit.contentLength);
@@ -65,10 +77,21 @@ public class FnotePane extends BorderPane {
         refreshButtons();
 
         Path jarDir = findFnoteDir();
-        status.setText("状态：未启动（jar 目录：" + jarDir + "）");
+        if (launcher.isRunning()) {
+            status.setText("状态：运行中 " + URL);
+        } else {
+            status.setText("状态：未启动（jar 目录：" + jarDir + "）");
+        }
     }
 
-    private void doStart() {
+    /** 程序启动时调用：若勾选过“打开 BackTool 时自动启动”，则启动服务（不打开浏览器） */
+    public void autoStartOnLaunch() {
+        if (autoStartBox.isSelected() && !launcher.isRunning()) {
+            doStart(false);
+        }
+    }
+
+    private void doStart(boolean openBrowser) {
         Path jarDir = findFnoteDir();
         String configRoot = configRootField.getText().trim();
         if (!configRoot.isEmpty()) {
@@ -89,7 +112,9 @@ public class FnotePane extends BorderPane {
                 status.setText("状态：运行中 " + URL);
                 refreshButtons();
             });
-            openBrowser();
+            if (openBrowser) {
+                openBrowser();
+            }
         });
         task.setOnFailed(e -> {
             Throwable ex = task.getException();
